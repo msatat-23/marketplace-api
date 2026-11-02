@@ -1,0 +1,614 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPERADMIN
+}
+
+enum StoreApplicationStatus {
+  DRAFT
+  PENDING
+  NEEDS_CHANGES
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum StoreStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+  SUSPENDED_BY_ADMIN
+  REJECTED
+}
+
+enum CategoryAttributeDataType {
+  TEXT
+  LONG_TEXT
+  NUMBER
+  BOOLEAN
+  DATE
+  SELECT
+  MULTI_SELECT
+  REFERENCE
+}
+
+enum SellerType {
+  USER
+  STORE
+}
+
+enum ListingCurrency {
+  US_DOLLAR
+  SYRIAN_POUND
+}
+
+enum ListingCondition {
+  NEW
+  USED
+}
+
+enum ListingStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+  SOLDOUT
+}
+
+enum CategoryAttributeReferenceSource {
+  GOVERNORATE
+  CITY
+  REGION
+  CATEGORY
+  STORE_CATEGORY
+  CAR_MODEL
+}
+
+enum NotificationType {
+  ACCOUNT_CREATED
+  PHONE_VERIFIED
+  EMAIL_VERIFIED
+  PHONE_CHANGED
+  EMAIL_CHANGED
+  LISTING_SUBMITTED
+  LISTING_PUBLISHED
+  LISTING_REJECTED
+  LISTING_SUSPENDED
+  LISTING_SOLD_OUT
+  STORE_APPLICATION_SUBMITTED
+  STORE_APPLICATION_APPROVED
+  STORE_APPLICATION_REJECTED
+  STORE_APPLICATION_NEEDS_CHANGES
+  STORE_PENDING
+  STORE_CREATED
+  STORE_SUSPENDED
+  STORE_DELETED
+  STORE_SUSPENDED_BY_ADMIN
+}
+
+model Governorate {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  sortOrder Int?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  cities    City[]
+  listings  Listing[]
+
+  @@index([sortOrder])
+}
+
+model City {
+  id            String   @id @default(uuid())
+  name          String
+  isMain        Boolean  @default(false)
+  sortOrder     Int?
+  governorateId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  governorate       Governorate        @relation(fields: [governorateId], references: [id], onDelete: Cascade)
+  regions           Region[]
+  users             User[]
+  stores            Store[]
+  storeApplications StoreApplication[]
+  listings          Listing[]
+
+  @@index([governorateId])
+  @@index([governorateId, sortOrder])
+}
+
+model Region {
+  id        String   @id @default(uuid())
+  name      String
+  cityId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  city     City      @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  listings Listing[]
+
+  @@index([cityId])
+}
+
+model User {
+  id            String     @id @default(uuid())
+  fullName      String
+  email         String?    @unique
+  phone         String     @unique
+  cityId        String?
+  passwordHash  String
+  avatarUrl     String?
+  gender        Gender?
+  birthDate     DateTime?
+  status        UserStatus @default(PENDING)
+  phoneVerified Boolean    @default(false)
+  emailVerified Boolean    @default(false)
+  lastLoginAt   DateTime?
+  role          UserRole   @default(USER)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  city                City?                   @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  verificationCodes   PhoneVerificationCode[]
+  sessions            Session[]
+  stores              Store[]
+  storeApplications   StoreApplication[]
+  phoneChangeRequests PhoneChangeRequest[]
+  listings            Listing[]
+  listingViews        ListingView[]
+  follows             Follow[]
+  searchLogs          SearchLog[]
+  notifications       Notification[]
+  passwordResetCodes  PasswordResetCode[]
+
+  @@index([cityId])
+  @@index([role])
+  @@index([status])
+  @@index([createdAt])
+  @@index([lastLoginAt])
+  @@index([status, role])
+  @@index([cityId, status])
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([refreshTokenHash])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PhoneVerificationCode {
+  id         String    @id @default(uuid())
+  userId     String
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PhoneChangeRequest {
+  id         String    @id @default(uuid())
+  userId     String
+  newPhone   String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetCode {
+  id         String    @id @default(cuid())
+  userId     String
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phone])
+  @@index([userId])
+}
+
+model StoreApplication {
+  id                String                 @id @default(uuid())
+  userId            String
+  cityId            String
+  name              String
+  storeType         String
+  description       String
+  cardImageUrl      String
+  email             String
+  status            StoreApplicationStatus @default(DRAFT)
+  adminNotes        String?
+  rejectionReason   String?
+  reviewedByAdminId String?
+  reviewedAt        DateTime?
+  submittedAt       DateTime?
+  approvedAt        DateTime?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city City @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@index([cityId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([cityId, status])
+  @@index([status, createdAt])
+}
+
+model Store {
+  id           String      @id @default(uuid())
+  userId       String
+  cityId       String
+  name         String
+  storeType    String
+  description  String
+  cardImageUrl String
+  logoUrl      String?
+  coverUrl     String?
+  phone        String?
+  whatsapp     String?
+  email        String?
+  address      String?
+  status       StoreStatus @default(PENDING)
+  isVerified   Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city            City            @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  storeCategories StoreCategory[]
+  listings        Listing[]
+  follows         Follow[]
+
+  @@index([userId])
+  @@index([cityId])
+  @@index([cityId, status])
+  @@index([status, createdAt])
+}
+
+model Category {
+  id            String   @id @default(uuid())
+  parentId      String?
+  name          String
+  description   String?
+  iconUrl       String?
+  level         Int?
+  showOnHome    Boolean  @default(false)
+  homeSortOrder Int      @default(0)
+  sortOrder     Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  parent             Category?           @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: Cascade)
+  categories         Category[]          @relation(name: "CategoryToCategory")
+  categoryAttributes CategoryAttribute[]
+  listings           Listing[]
+  carModels          CarModel[]
+
+  @@unique([parentId, name])
+  @@index([parentId])
+  @@index([isActive])
+  @@index([parentId, sortOrder])
+}
+
+model StoreCategory {
+  id          String   @id @default(uuid())
+  parentId    String?
+  storeId     String
+  name        String
+  description String
+  iconUrl     String
+  level       Int?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  store              Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  parent             StoreCategory?      @relation("StoreCategoryToStoreCategory", fields: [parentId], references: [id], onDelete: Cascade)
+  categories         StoreCategory[]     @relation(name: "StoreCategoryToStoreCategory")
+  categoryAttributes CategoryAttribute[]
+  listings           Listing[]
+
+  @@unique([storeId, parentId, name])
+  @@index([parentId])
+  @@index([isActive])
+  @@index([parentId, sortOrder])
+}
+
+model CategoryAttribute {
+  id              String                            @id @default(uuid())
+  categoryId      String?
+  storeCategoryId String?
+  name            String
+  dataType        CategoryAttributeDataType
+  referenceSource CategoryAttributeReferenceSource?
+  dependsOnAttrId String?
+  unit            String?
+  isRequired      Boolean                           @default(false)
+  isFilterable    Boolean                           @default(false)
+  isSortable      Boolean                           @default(false)
+  showInCard      Boolean                           @default(false)
+  sortOrder       Int                               @default(0)
+  isActive        Boolean                           @default(true)
+  createdAt       DateTime                          @default(now())
+  updatedAt       DateTime                          @updatedAt
+
+  category                 Category?                 @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  storeCategory            StoreCategory?            @relation(fields: [storeCategoryId], references: [id], onDelete: Cascade)
+  dependsOnAttr            CategoryAttribute?        @relation("CategoryAttributeDependsOn", fields: [dependsOnAttrId], references: [id], onDelete: SetNull)
+  dependentAttrs           CategoryAttribute[]       @relation("CategoryAttributeDependsOn")
+  categoryAttributeOptions CategoryAttributeOption[]
+  listingAttributeValues   ListingAttributeValue[]
+
+  @@unique([categoryId, name])
+  @@unique([storeCategoryId, name])
+  @@index([categoryId])
+  @@index([storeCategoryId])
+  @@index([categoryId, isActive])
+  @@index([storeCategoryId, isActive])
+  @@index([categoryId, isFilterable])
+  @@index([storeCategoryId, isFilterable])
+  @@index([dependsOnAttrId])
+}
+
+model CategoryAttributeOption {
+  id          String   @id @default(uuid())
+  attributeId String
+  value       String
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  attribute                    CategoryAttribute             @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  listingAttributeValues       ListingAttributeValue[]
+  listingAttributeValueOptions ListingAttributeValueOption[]
+
+  @@unique([attributeId, value])
+  @@index([attributeId])
+  @@index([attributeId, isActive])
+}
+
+model Listing {
+  id                String           @id @default(uuid())
+  categoryId        String
+  userId            String
+  storeId           String?
+  storeCategoryId   String?
+  governorateId     String
+  cityId            String
+  regionId          String
+  sellerType        SellerType
+  title             String
+  description       String
+  price             Decimal
+  currency          ListingCurrency
+  video             String?
+  condition         ListingCondition
+  status            ListingStatus
+  phone             String?
+  whatsapp          String?
+  isFeatured        Boolean          @default(false)
+  favoritesCount    Int              @default(0)
+  publishedAt       DateTime?
+  rejectionReason   String?
+  adminNotes        String?
+  reviewedByAdminId String?
+  reviewedAt        DateTime?
+  approvedAt        DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  category               Category                @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store                  Store?                  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeCategory          StoreCategory?          @relation(fields: [storeCategoryId], references: [id], onDelete: Cascade)
+  governorate            Governorate             @relation(fields: [governorateId], references: [id], onDelete: Restrict)
+  city                   City                    @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  region                 Region                  @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  listingAttributeValues ListingAttributeValue[]
+  listingImages          ListingImage[]
+  listingViews           ListingView[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([categoryId, status])
+  @@index([userId])
+  @@index([storeId])
+  @@index([storeCategoryId])
+  @@index([governorateId])
+  @@index([cityId])
+  @@index([regionId])
+  @@index([isFeatured, status])
+  @@index([status, price])
+  @@index([status, createdAt])
+  @@index([sellerType])
+  @@index([sellerType, status])
+  @@index([categoryId, cityId, status])
+}
+
+model ListingImage {
+  id        String   @id @default(uuid())
+  listingId String
+  imageUrl  String
+  sortOrder Int      @default(0)
+  isCover   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@index([listingId, sortOrder])
+  @@index([listingId, isCover])
+}
+
+model ListingAttributeValue {
+  id                  String    @id @default(uuid())
+  listingId           String
+  categoryAttributeId String
+  referenceId         String?
+  valueText           String?
+  valueInt            Int?
+  valueDecimal        Decimal?
+  valueBoolean        Boolean?
+  valueDate           DateTime?
+  optionId            String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  listing                      Listing                       @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  categoryAttribute            CategoryAttribute             @relation(fields: [categoryAttributeId], references: [id], onDelete: Cascade)
+  categoryAttributeOption      CategoryAttributeOption?      @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  listingAttributeValueOptions ListingAttributeValueOption[]
+
+  @@unique([listingId, categoryAttributeId])
+  @@index([listingId])
+  @@index([categoryAttributeId])
+  @@index([optionId])
+  @@index([listingId, categoryAttributeId])
+  @@index([categoryAttributeId, optionId])
+}
+
+model ListingAttributeValueOption {
+  id                      String   @id @default(uuid())
+  listingAttributeValueId String
+  optionId                String
+  createdAt               DateTime @default(now())
+
+  listingAttributeValue ListingAttributeValue   @relation(fields: [listingAttributeValueId], references: [id], onDelete: Cascade)
+  option                CategoryAttributeOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([listingAttributeValueId, optionId])
+  @@index([optionId])
+}
+
+model ListingView {
+  id        String   @id @default(uuid())
+  listingId String
+  userId    String?
+  ipAddress String
+  createdAt DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([listingId])
+  @@index([userId])
+  @@index([ipAddress])
+  @@index([listingId, userId])
+  @@index([listingId, createdAt])
+}
+
+model Follow {
+  id      String @id @default(uuid())
+  userId  String
+  storeId String
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storeId])
+  @@index([userId])
+  @@index([storeId])
+  @@index([userId, storeId])
+}
+
+model SearchLog {
+  id        String   @id @default(uuid())
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, text])
+  @@index([userId])
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String
+  type        NotificationType
+  title       String
+  description String
+  isRead      Boolean          @default(false)
+  data        Json?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+}
+
+model CarModel {
+  id         String   @id @default(uuid())
+  name       String
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([categoryId, name])
+  @@index([name])
+  @@index([categoryId])
+}

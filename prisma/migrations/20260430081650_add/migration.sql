@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "StoreStatus" ADD VALUE 'SUSPENDED_BY_ADMIN';
