@@ -1,5 +1,5 @@
 [build]
-  command = "npx prisma generate"
+  command = "mkdir -p public && echo API > public/index.html && npx prisma generate"
   functions = "netlify/functions"
   publish = "public"
 
