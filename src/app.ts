@@ -8,7 +8,12 @@ import { notFoundMiddleware } from "./core/middleware/not-found.middleware";
 const app = express();
 
 app.use(helmet());
-app.use(cors());
+app.use(cors({
+    origin: [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "https://market-sy.netlify.app"],
+}));
 app.use(express.json());
 
 app.get("/", (_req, res) => {
